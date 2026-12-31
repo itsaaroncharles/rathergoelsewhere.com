@@ -1,0 +1,305 @@
+<!doctype html>
+<!-- A lock for two (Supabase/011_lock_links.sql, 012_friends_map_love_locks.sql, functions/lock-link): opened from a
+     link an Elsewhere traveller sent, on any phone. While the lock hangs open it's an invitation: get the app, type the
+     code, fly to the city and lock it together. Not on an iPhone? Add your name and a line, once, for now. Once it's
+     locked it shows both names and the day. Hosted on Vercel (project "elsewhere",
+     https://rathergoelsewhere.com/lock.html, Friends.lockPage in the app). To update it: copy this file into
+     a folder as lock.html and run `vercel deploy --prod` there. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>A lock for two · Elsewhere</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500&family=Plus+Jakarta+Sans:wght@500;800&display=swap">
+<style>
+  :root { --bg: #14100e; --surface: #1f1916; --ink: #f5efe9; --soft: #c9bfb6; --faint: #8f857c; --ember: #e8604c; --line: #3a302a; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 500 16px/1.5 "Plus Jakarta Sans", system-ui, sans-serif;
+         padding: max(24px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) calc(120px + env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); }
+  main { max-width: 440px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+  .kicker { font-weight: 800; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--ember); }
+  h1 { font: 400 34px/1.15 ui-serif, "New York", Georgia, serif; margin: 4px 0 0; }
+  h2 { font: 400 20px/1.3 ui-serif, Georgia, serif; margin: 0; }
+  .sub { color: var(--soft); margin: 10px 0 0; }
+  .lock { display: grid; place-items: center; padding: 20px 0 0; }
+  /* Anything but a lock: its picture, or (a name in the snow, a hut book, a stone) the names themselves. */
+  .mark { display: grid; place-items: center; gap: 10px; padding: 20px 0 0; }
+  .mark img { width: 150px; height: auto; filter: drop-shadow(0 10px 18px #0006); }
+  .names-card { font: 500 32px "Caveat", cursive; color: var(--ink); text-align: center; line-height: 1.2; }
+  .names-card .space { display: inline-block; width: 110px; border-bottom: 2px dashed currentColor; opacity: .55; height: .8em; }
+  .names { font: 400 22px/1.3 ui-serif, Georgia, serif; text-align: center; }
+  .status { color: var(--faint); font-size: 14px; text-align: center; margin-top: 4px; }
+  .line { color: var(--soft); text-align: center; font-style: italic; }
+  .code { text-align: center; }
+  .code b { display: block; font-weight: 800; font-size: 32px; letter-spacing: .22em; padding-left: .22em; user-select: all; -webkit-user-select: all; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+  .invite { display: flex; flex-direction: column; gap: 14px; }
+  #join { margin-top: 12px; }
+  .steps { margin: 0; padding-left: 22px; color: var(--soft); }
+  .steps li + li { margin-top: 6px; }
+  .ticket { color: var(--ink); margin: 0; }
+  label { font-weight: 800; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--faint); }
+  input { width: 100%; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+  input:focus { outline: 2px solid var(--ember); outline-offset: 1px; }
+  button, .button { font: 800 16px "Plus Jakarta Sans", sans-serif; color: #1a1411; background: var(--ink); border: 0; border-radius: 999px; padding: 14px; cursor: pointer; text-align: center; text-decoration: none; display: block; }
+  button:disabled { opacity: .5; }
+  .quiet { color: var(--soft); font-size: 15px; text-align: center; }
+  .note { color: var(--faint); font-size: 13px; text-align: center; }
+  .error { color: var(--ember); font-size: 14px; }
+  a { color: var(--ink); }
+  .bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+  .bar span { display: block; height: 100%; width: 0; background: var(--ember); border-radius: 3px; }
+  canvas#pad { width: 100%; aspect-ratio: 3 / 1; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; touch-action: none; }
+</style>
+</head>
+<body>
+<main>
+  <div>
+    <div class="kicker" id="where">Elsewhere</div>
+    <h1 id="title">A lock for two</h1>
+    <p class="sub" id="sub" hidden></p>
+  </div>
+  <div class="mark" id="mark" aria-hidden="true" hidden>
+    <img id="markPic" alt="" hidden>
+    <div class="names-card" id="markNames"></div>
+  </div>
+  <div class="lock" id="lockPic" aria-hidden="true">
+    <svg width="132" height="182" viewBox="0 -12 132 182">
+      <!-- The shackle: down in the body when locked, raised and free on the left while it waits. -->
+      <path id="shackle" d="M34 72V50a32 32 0 0 1 64 0v22" fill="none" stroke="#b9b2aa" stroke-width="12" stroke-linecap="round"/>
+      <rect id="body" x="12" y="66" width="108" height="96" rx="18" fill="#e8604c"/>
+      <rect x="12" y="66" width="108" height="96" rx="18" fill="url(#shade)"/>
+      <circle cx="66" cy="106" r="9" fill="#00000055"/><rect x="62" y="108" width="8" height="22" rx="4" fill="#00000055"/>
+      <defs><linearGradient id="shade" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".25"/><stop offset="1" stop-color="#000" stop-opacity=".25"/></linearGradient></defs>
+    </svg>
+  </div>
+  <div>
+    <div class="names" id="names">…</div>
+    <div class="status" id="status" hidden></div>
+  </div>
+  <div class="line" id="lines"></div>
+
+  <!-- While it hangs open: an invitation to come and lock it. -->
+  <section class="invite" id="invite" hidden>
+    <div class="code"><b id="code"></b><div class="note" id="codeNote">Your lock code</div></div>
+    <a class="button" id="get" href="#">Get Elsewhere</a>
+    <a class="quiet" id="open" href="#">Already have it? Open it in the app</a>
+    <ol class="steps" id="steps">
+      <li>Get Elsewhere on your iPhone.</li>
+      <li>Tap Friends and type the code.</li>
+      <li id="fly">Fly there. When you land, lock it together.</li>
+    </ol>
+    <p class="ticket" id="ticket" hidden></p>
+  </section>
+
+  <form class="card" id="join" hidden>
+    <h2 id="joinTitle">No iPhone? Lock it from here</h2>
+    <p class="sub" id="joinSub" style="margin:0">Add your name and your flight sets off. It takes 12 hours; when it lands, sign and lock it on this page.</p>
+    <div><label for="name">Your name</label><input id="name" maxlength="40" autocomplete="given-name" required></div>
+    <div><label for="msg">A line, if you like</label><input id="msg" maxlength="80" placeholder="Next time, together"></div>
+    <button id="add" type="submit">Add my name and fly</button>
+  </form>
+
+  <!-- A partner without the app: their flight there, then signing and locking it here. -->
+  <section class="card" id="flight" hidden>
+    <h2 id="flightTitle">Your flight</h2>
+    <div class="bar"><span id="flightFill"></span></div>
+    <p class="note" id="flightLeft" style="text-align:left;margin:0"></p>
+  </section>
+  <form class="card" id="sign" hidden>
+    <h2 id="signTitle">You've landed. Lock it together</h2>
+    <label>Your signature</label>
+    <canvas id="pad" aria-label="Sign with your finger"></canvas>
+    <a class="quiet" href="#" id="clear">Clear</a>
+    <button id="lockIt" type="submit">Lock it together</button>
+  </form>
+  <!-- Outside the form, so it still shows when the form goes because someone got there first. -->
+  <div class="error" id="error" hidden></div>
+
+  <a class="quiet" id="quietGet" href="#" hidden>Get Elsewhere</a>
+  <p class="note">Hung in <span id="app">Elsewhere</span>, an iPhone app of quiet places. Real places, imagined with AI.</p>
+</main>
+<script src="media/get-app.js"></script>
+<script>
+  // Where every "Get Elsewhere" goes is media/get-app.js: TestFlight, then the App Store once the app is out.
+  const API = "https://wrfvvjhzznollkmpohyu.supabase.co/functions/v1/lock-link";
+  const COLOURS = { coral: "#e8604c", brass: "#c9a24a", blue: "#4f7fbf", cream: "#efe4d0" };
+  // The shackle shut, and raised with its left leg free of the body.
+  const SHUT = "M34 72V50a32 32 0 0 1 64 0v22", OPEN = "M34 52V30a32 32 0 0 1 64 0v42";
+  // Codes are eight letters with no I, L or O (011_lock_links.sql).
+  const code = (new URLSearchParams(location.search).get("c") || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 8);
+  // What was left for two (the app adds k for anything but a lock): its word, and its picture if it has one.
+  const KINDS = {
+    lock: { noun: "lock" }, ema: { noun: "ema", pic: "ema" }, tissue: { noun: "packet", pic: "tissue_" },
+    pebble: { noun: "pebble" }, plaque: { noun: "plaque", pic: "plaque" }, book: { noun: "name", names: true },
+    snow: { noun: "name", names: true }, light: { noun: "name", names: true }, cairn: { noun: "stone" },
+    ribbon: { noun: "ribbon", pic: "ribbon" }, lantern: { noun: "lantern", pic: "lantern" }, filete: { noun: "sign", pic: "filete" },
+    signpost: { noun: "sign", pic: "signpost" }, pasteup: { noun: "paste-up", pic: "pasteup" },
+  };
+  const kindName = new URLSearchParams(location.search).get("k") || "lock";
+  const KIND = KINDS[kindName] || KINDS.lock, isLock = KIND === KINDS.lock;
+  const verb = isLock ? "lock" : "sign", Verb = isLock ? "Lock" : "Sign";
+  // Not on an iPhone: this page is the way, so it comes first.
+  const iPhone = /iPhone/.test(navigator.userAgent);
+  const $ = (id) => document.getElementById(id);
+
+  $("get").href = $("quietGet").href = APP_LINK;
+  $("open").href = `elsewhere://lock?c=${encodeURIComponent(code)}`;
+  $("code").textContent = code;
+
+  /// Nothing to show: a short reason, and the way to the app.
+  function missing(title, why) {
+    $("title").textContent = title;
+    $("sub").textContent = why; $("sub").hidden = false;
+    $("names").textContent = "";
+    $("quietGet").hidden = false;
+  }
+
+  function show(lock) {
+    const closed = !!lock.closed_at;
+    const partner = lock.partner_name;
+    $("where").textContent = `${lock.place_name} · ${lock.city}`;
+    $("body").setAttribute("fill", COLOURS[lock.colour] || COLOURS.coral);
+    $("shackle").setAttribute("d", closed ? SHUT : OPEN);
+    $("names").textContent = partner ? `${lock.owner_name} & ${partner}` : lock.owner_name;
+    if (!isLock) {
+      $("lockPic").hidden = true; $("mark").hidden = false;
+      if (KIND.pic) {
+        $("markPic").src = `media/marks/${KIND.pic}${KIND.pic.endsWith("_") ? (lock.colour || "coral") : ""}.png`;
+        $("markPic").hidden = false; $("markNames").hidden = true;
+      } else {
+        // The names themselves, the second a space while it waits.
+        $("markNames").innerHTML = "";
+        $("markNames").append(lock.owner_name, document.createElement("br"), "& ");
+        if (closed && partner) $("markNames").append(partner);
+        else { const space = document.createElement("span"); space.className = "space"; $("markNames").append(space); }
+        $("names").textContent = "";
+      }
+    }
+    $("codeNote").textContent = isLock ? "Your lock code" : "Your code";
+    $("lines").textContent = [lock.line, lock.partner_line].filter(Boolean).map((l) => `“${l}”`).join("  ·  ");
+
+    if (closed) {
+      const day = new Date(lock.closed_at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+      $("title").textContent = isLock ? "A lock for two" : `A ${KIND.noun} for two`;
+      $("sub").hidden = true;
+      $("status").textContent = `${isLock ? "Locked" : "Signed"} at ${lock.place_name}, ${lock.city} · ${day}`;
+      $("status").hidden = false;
+    } else {
+      $("title").textContent = isLock ? `${lock.owner_name} left a lock open for you`
+        : KIND.names ? `${lock.owner_name} left you a space beside their name` : `${lock.owner_name} left you a space on their ${KIND.noun}`;
+      $("sub").textContent = `At ${lock.place_name} in ${lock.city}. ${verb === "lock" ? "Lock" : "Sign"} it together: right here on this page, or in the Elsewhere app on iPhone.`;
+      $("sub").hidden = false;
+      $("fly").textContent = `Fly to ${lock.city}. When you land, ${verb} it together.`;
+      $("ticket").textContent = `${lock.owner_name}'s Pass covers your trip there.`;
+      $("ticket").hidden = !lock.ticket;
+      $("status").textContent = isLock ? "Waiting to be locked" : "Waiting for the second name";
+      $("status").hidden = !partner;
+    }
+    $("invite").hidden = closed;
+    $("join").hidden = closed || !!partner || !!lock.claimed;
+    $("joinTitle").textContent = iPhone ? `No iPhone? ${Verb} it from here` : `${Verb} it from here, no app needed`;
+    $("joinSub").textContent = `Add your name and your flight sets off. It takes 12 hours; when it lands, sign ${isLock ? "and lock it " : "it "}on this page.`;
+    $("signTitle").textContent = `You've landed. ${Verb} it together`;
+    $("lockIt").textContent = `${Verb} it together`;
+    // On another phone, the page's own way first, and the iPhone steps out of the way.
+    if (!iPhone && !$("join").hidden) $("invite").before($("join"));
+    $("steps").hidden = !iPhone;
+    $("quietGet").hidden = !closed;
+    // Added their name here: the flight, then signing it here (only in the browser that added it).
+    const token = (() => { try { return localStorage.getItem("lock-token-" + code); } catch { return null; } })();
+    const flying = !closed && partner && !lock.claimed && token && lock.joined_at;
+    $("flight").hidden = $("sign").hidden = true;
+    clearInterval(window.flightTimer);
+    if (flying) {
+      // On its way from here: this page is the way now, so the app's invitation steps aside.
+      $("invite").hidden = true;
+      $("sub").textContent = `Your flight to ${lock.city} is on its way. When it lands, sign ${isLock ? "and lock it" : "it"} right here.`;
+      const lands = Date.parse(lock.joined_at) + 12 * 3600 * 1000, start = Date.parse(lock.joined_at);
+      const tick = () => {
+        const left = lands - Date.now();
+        if (left <= 0) { $("flight").hidden = true; $("sign").hidden = false; clearInterval(window.flightTimer); return; }
+        $("flight").hidden = false;
+        $("flightTitle").textContent = `Your flight to ${lock.city}`;
+        $("flightFill").style.width = `${Math.min(100, (Date.now() - start) / (lands - start) * 100)}%`;
+        const mins = Math.ceil(left / 60000), h = Math.floor(mins / 60), m = mins % 60;
+        // In their own time, with its zone, and the day if it isn't today.
+        const landsAt = new Date(lands), today = landsAt.toDateString() === new Date().toDateString();
+        const at = landsAt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", timeZoneName: "short" })
+          + (today ? "" : ` ${landsAt.toLocaleDateString([], { weekday: "short" })}`);
+        $("flightLeft").textContent = `${h} h ${m} m left · lands ${at}, your time. Come back to this page then.`;
+      };
+      tick();
+      window.flightTimer = setInterval(tick, 30000);
+    }
+  }
+
+  // The signature pad: strokes of [x, y], each 0–1 of the pad, as the app keeps them.
+  const pad = $("pad"), ctx = pad.getContext("2d");
+  let strokes = [], drawing = null;
+  function size() { const r = pad.getBoundingClientRect(); pad.width = r.width * devicePixelRatio; pad.height = r.height * devicePixelRatio; redraw(); }
+  function redraw() {
+    ctx.clearRect(0, 0, pad.width, pad.height);
+    ctx.lineWidth = 3 * devicePixelRatio; ctx.lineCap = ctx.lineJoin = "round";
+    ctx.strokeStyle = getComputedStyle(document.body).color;
+    for (const s of strokes) { ctx.beginPath(); s.forEach(([x, y], i) => i ? ctx.lineTo(x * pad.width, y * pad.height) : ctx.moveTo(x * pad.width, y * pad.height)); ctx.stroke(); }
+  }
+  function at(e) { const r = pad.getBoundingClientRect(); return [Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))]; }
+  pad.addEventListener("pointerdown", (e) => { drawing = [at(e)]; strokes.push(drawing); pad.setPointerCapture(e.pointerId); });
+  pad.addEventListener("pointermove", (e) => { if (drawing) { drawing.push(at(e)); redraw(); } });
+  pad.addEventListener("pointerup", () => { drawing = null; });
+  $("clear").addEventListener("click", (e) => { e.preventDefault(); strokes = []; redraw(); });
+  new ResizeObserver(size).observe(pad);
+
+  $("sign").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!strokes.some((s) => s.length > 1)) { $("error").textContent = "Sign it first."; $("error").hidden = false; return; }
+    $("lockIt").disabled = true; $("error").hidden = true;
+    try {
+      const token = localStorage.getItem("lock-token-" + code);
+      const res = await fetch(API, { method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ code, action: "close", token, signature: { strokes } }) });
+      const lock = await res.json();
+      if (lock.place_name) show(lock);
+      if (!res.ok) { $("error").textContent = lock.error || "That didn't work. Try again in a moment."; $("error").hidden = false; }
+    } catch {
+      $("error").textContent = "That didn't work. Try again in a moment."; $("error").hidden = false;
+    }
+    $("lockIt").disabled = false;
+  });
+
+  async function load() {
+    if (!code) return missing("This link is missing its lock", "Ask whoever sent it for the whole link, or for their lock code.");
+    try {
+      const res = await fetch(`${API}?c=${encodeURIComponent(code)}`);
+      const lock = await res.json();
+      if (res.status === 404) return missing("Couldn't find this lock", "Check the link, or ask whoever sent it for their lock code.");
+      if (!res.ok) return missing("Couldn't open this lock", lock.error || "Try again in a moment.");
+      show(lock);
+    } catch {
+      missing("Couldn't open this lock", "Check your connection and try again in a moment.");
+    }
+  }
+
+  $("join").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    $("add").disabled = true; $("error").hidden = true;
+    try {
+      const res = await fetch(API, { method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ code, name: $("name").value, line: $("msg").value }) });
+      const lock = await res.json();
+      // This browser alone can lock it once the flight lands.
+      if (lock.token) { try { localStorage.setItem("lock-token-" + code, lock.token); } catch {} }
+      if (lock.place_name) show(lock);
+      if (!res.ok) { $("error").textContent = lock.error || "That didn't work. Try again in a moment."; $("error").hidden = false; }
+    } catch {
+      $("error").textContent = "That didn't work. Try again in a moment."; $("error").hidden = false;
+    }
+    $("add").disabled = false;
+  });
+
+  load();
+</script>
+</body>
+</html>

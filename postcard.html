@@ -1,0 +1,155 @@
+<!doctype html>
+<!-- A postcard someone sent from Elsewhere (Supabase/022_postcard_links.sql, functions/postcard-link), opened from
+     WhatsApp, Messages or any app on any phone: the card, and a way to answer without the app or an account (love
+     back, or a line back with your name). Their name and words go back to the sender; nothing else is kept. The link
+     ends after 30 days. Hosted on Vercel beside join.html and lock.html (Friends.postcardPage in the app). To update it:
+     copy this file into the deploy folder as postcard.html and run `vercel deploy --prod` there. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>A postcard · Elsewhere</title>
+<meta property="og:title" content="A postcard from Elsewhere">
+<meta property="og:description" content="Open it: no app or sign-up. Real places, imagined with AI.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500&family=Plus+Jakarta+Sans:wght@500;800&display=swap">
+<style>
+  :root { --bg: #14100e; --surface: #1f1916; --ink: #f5efe9; --soft: #c9bfb6; --faint: #8f857c; --ember: #e8604c; --line: #3a302a;
+          --paper: #f6e6d6; --paperInk: #2b2320; --paperSoft: #8a7a6c; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 500 16px/1.5 "Plus Jakarta Sans", system-ui, sans-serif;
+         padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); }
+  main { max-width: 440px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+  .kicker { font-weight: 800; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--ember); }
+  h1 { font: 400 30px/1.15 ui-serif, "New York", Georgia, serif; margin: 4px 0 0; }
+  .front { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 16px; display: block; background: var(--surface); }
+  .back { background: var(--paper); color: var(--paperInk); border-radius: 14px; padding: 16px 18px; margin: -46px 16px 0; transform: rotate(-1.5deg);
+          box-shadow: 0 14px 30px #0008; display: flex; flex-direction: column; gap: 6px; }
+  .back .pk { font-weight: 800; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--paperSoft); }
+  .back .words { font: 500 26px/1.25 "Caveat", cursive; }
+  .back .from { font: 500 21px "Caveat", cursive; color: var(--paperSoft); }
+  .ai { color: var(--faint); font-size: 12px; text-align: center; }
+  button, .button { font: 800 16px "Plus Jakarta Sans", sans-serif; color: #1a1411; background: var(--ink); border: 0; border-radius: 999px; padding: 14px; cursor: pointer; text-align: center; text-decoration: none; display: block; width: 100%; }
+  button.love { background: var(--ember); color: #fff; }
+  button.outline { background: transparent; color: var(--ink); border: 1.5px solid var(--faint); }
+  button:disabled { opacity: .5; }
+  .actions { display: flex; flex-direction: column; gap: 10px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+  label { font-weight: 800; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--faint); }
+  textarea, input { width: 100%; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+  textarea { min-height: 96px; resize: vertical; }
+  textarea:focus, input:focus { outline: 2px solid var(--ember); outline-offset: 1px; }
+  .note { color: var(--faint); font-size: 13px; text-align: center; }
+  .done { text-align: center; display: flex; flex-direction: column; gap: 8px; align-items: center; padding: 10px 0; }
+  .done .heart { font-size: 54px; line-height: 1; }
+  .error { color: var(--ember); font-size: 14px; text-align: center; }
+  .get { color: var(--soft); text-align: center; font-size: 15px; }
+  .get a { color: var(--ink); }
+</style>
+</head>
+<body>
+<main>
+  <div>
+    <div class="kicker" id="where">A postcard</div>
+    <h1 id="title">From Elsewhere</h1>
+  </div>
+
+  <div id="card" hidden>
+    <img class="front" id="front" alt="">
+    <div class="back">
+      <span class="pk" id="place"></span>
+      <span class="words" id="words"></span>
+      <span class="from" id="from"></span>
+    </div>
+  </div>
+  <p class="ai" id="ai" hidden>Real places, imagined with AI · Elsewhere</p>
+
+  <section class="actions" id="answer" hidden>
+    <button class="love" id="love">❤︎ Send love back</button>
+    <button class="outline" id="write">Write a line back</button>
+    <p class="note" id="keeps">No app or sign-up. Only your name and words go to <span class="who"></span>. This link ends after 30 days.</p>
+  </section>
+
+  <section class="card" id="writing" hidden>
+    <label for="line">Your line to <span class="who"></span></label>
+    <textarea id="line" maxlength="200" placeholder="A few words back"></textarea>
+    <label for="name">Your name on it</label>
+    <input id="name" maxlength="40" autocomplete="given-name" placeholder="Mum">
+    <button id="send">Send to <span class="who"></span></button>
+    <p class="error" id="writeError" hidden></p>
+  </section>
+
+  <section class="done" id="sent" hidden>
+    <div class="heart" id="sentIcon">❤︎</div>
+    <h1 id="sentTitle">Love sent</h1>
+    <p class="note" id="sentNote"></p>
+    <button class="outline" id="again">Send something else</button>
+  </section>
+
+  <p class="error" id="error" hidden></p>
+  <p class="get" id="get" hidden>Want to send postcards too? <a id="getLink" href="#">Get Elsewhere</a></p>
+</main>
+<script src="media/get-app.js"></script>
+<script>
+  const API = "https://wrfvvjhzznollkmpohyu.supabase.co/functions/v1/postcard-link";
+  // Where every "Get Elsewhere" goes is media/get-app.js: TestFlight, then the App Store once the app is out.
+  const $ = (id) => document.getElementById(id);
+  const code = (new URLSearchParams(location.search).get("c") || "").toUpperCase().slice(0, 12);
+  let sender = "them";
+
+  function show(id, on = true) { $(id).hidden = !on; }
+  function fail(message) { $("error").textContent = message; show("error"); }
+
+  async function load() {
+    if (!code) return fail("This link is missing its postcard.");
+    try {
+      const res = await fetch(`${API}?c=${encodeURIComponent(code)}`);
+      const card = await res.json();
+      if (!res.ok) return fail(card.error || "This postcard's link has ended.");
+      sender = card.sender_name || "them";
+      document.querySelectorAll(".who").forEach((el) => el.textContent = sender);
+      document.title = `A postcard from ${sender} · Elsewhere`;
+      $("where").textContent = `A postcard from ${card.city}`;
+      $("title").textContent = `From ${sender}`;
+      $("front").src = `data:image/jpeg;base64,${card.image}`;
+      $("front").alt = card.place_name;
+      $("place").textContent = `Postcard from ${card.city} · ${card.place_name}`;
+      $("words").textContent = card.line || "Thinking of you.";
+      $("from").textContent = `~ ${sender}`;
+      show("card"); show("ai"); show("answer");
+      $("getLink").href = APP_LINK; show("get");
+    } catch { fail("Couldn't open the postcard just now. Try again in a moment."); }
+  }
+
+  async function post(body) {
+    const res = await fetch(API, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code, ...body }) });
+    const out = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(out.error || "Couldn't send that just now.");
+  }
+
+  function sent(kind) {
+    show("answer", false); show("writing", false);
+    $("sentIcon").textContent = kind === "love" ? "❤︎" : "✉︎";
+    $("sentTitle").textContent = kind === "love" ? `Love sent to ${sender}` : `Sent to ${sender}`;
+    $("sentNote").textContent = `${sender} will see it next time they open Elsewhere.`;
+    show("sent");
+  }
+
+  $("love").addEventListener("click", async () => {
+    $("love").disabled = true;
+    try { await post({ kind: "love" }); sent("love"); } catch (e) { fail(e.message); }
+    $("love").disabled = false;
+  });
+  $("write").addEventListener("click", () => { show("answer", false); show("writing"); $("line").focus(); });
+  $("send").addEventListener("click", async () => {
+    const line = $("line").value.trim(), name = $("name").value.trim();
+    if (!line) { $("writeError").textContent = "Write a few words first."; show("writeError"); return; }
+    $("send").disabled = true;
+    try { await post({ kind: "line", line, name }); sent("line"); } catch (e) { $("writeError").textContent = e.message; show("writeError"); }
+    $("send").disabled = false;
+  });
+  $("again").addEventListener("click", () => { show("sent", false); $("line").value = ""; show("answer"); });
+  load();
+</script>
+</body>
+</html>

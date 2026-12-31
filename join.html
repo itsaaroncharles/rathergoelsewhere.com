@@ -1,0 +1,198 @@
+<!doctype html>
+<!-- An invite to Elsewhere (Friends.invitePage in the app): opened from the link a traveller shares, on any phone.
+     A place playing full screen under who's inviting, the free week as a Pass ticket with their code on its stub, one
+     button to get the app (it copies the code on the way, so in the app it's one tap on Paste), and a strip of places.
+     "Open Elsewhere" brings the code straight in if the app is already there (elsewhere://invite?c=CODE). No server:
+     everything it shows is in the link. Pictures and the clip are in media/ (from the marketing site's loops).
+     Hosted on Vercel beside lock.html (project "elsewhere", https://rathergoelsewhere.com/join.html). To
+     update it: copy this file, lock.html and media/ into a folder and run `vercel deploy --prod` there. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e1322">
+<title>Join me on Elsewhere</title>
+<meta property="og:title" content="A free week of Elsewhere, on me">
+<meta property="og:description" content="Quiet corners of real places, imagined with AI.">
+<meta property="og:image" content="https://rathergoelsewhere.com/media/og.jpg">
+<link rel="icon" href="media/icon-256.png">
+<link rel="apple-touch-icon" href="media/icon-256.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&display=swap">
+<style>
+  :root { --bg: #0e1322; --surface: #171e2f; --fill: #232b3f; --ink: #ffffff; --soft: rgba(255,255,255,.74); --faint: rgba(255,255,255,.5);
+          --ember: #f07a5e; --tag: #ffe3cf; --line: rgba(255,255,255,.12); --serif: ui-serif, "New York", Georgia, serif; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { background: var(--bg); }
+  body { margin: 0; color: var(--ink); font: 500 16px/1.5 "Plus Jakarta Sans", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  .page { max-width: 480px; margin: 0 auto; }
+
+  /* A place playing under who's inviting. */
+  .hero { position: relative; height: min(78svh, 680px); overflow: hidden; }
+  .hero video, .hero img.still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .hero::after { content: ""; position: absolute; inset: 0;
+                 background: linear-gradient(180deg, rgba(7,10,20,.55) 0%, rgba(7,10,20,0) 26%, rgba(7,10,20,0) 48%, rgba(14,19,34,.92) 84%, var(--bg) 100%); }
+  .brand { position: absolute; z-index: 1; top: max(20px, env(safe-area-inset-top)); left: 20px; display: flex; align-items: center; gap: 10px;
+           font-weight: 800; font-size: 17px; }
+  .brand img { width: 34px; height: 34px; border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,.35); }
+  .lede { position: absolute; z-index: 1; left: 20px; right: 20px; bottom: 28px; }
+  .kicker { font-weight: 800; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--ember); }
+  h1 { font: 400 40px/1.08 var(--serif); margin: 8px 0 0; letter-spacing: -.01em; text-wrap: balance; }
+  .lede p { margin: 10px 0 0; color: var(--soft); }
+
+  /* Room under it for Safari's floating toolbar (iOS 26), so the code and buttons are never under it. */
+  main { padding: 0 20px calc(120px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 18px; }
+
+  /* The free week as a Pass ticket, the code on its stub. */
+  .ticket { position: relative; border-radius: 22px; overflow: hidden; background: var(--surface); border: 1px solid var(--line);
+            box-shadow: 0 24px 48px rgba(0,0,0,.45); }
+  .ticket .top { position: relative; height: 128px; background: url(media/lapland_igloo.jpg) center 60%/cover; }
+  .ticket .top::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(7,10,20,.35), rgba(7,10,20,.75)); }
+  .ticket .top > * { position: relative; z-index: 1; }
+  .ticket .row { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px 0; }
+  .pass { font-weight: 800; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; }
+  .tag { font-weight: 800; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--bg); background: var(--tag); border-radius: 999px; padding: 3px 9px; }
+  .ticket .title { font: 400 34px/1 var(--serif); padding: 26px 16px 0; }
+  .stub { position: relative; padding: 16px; border-top: 1.5px dashed rgba(255,255,255,.2); }
+  .stub::before, .stub::after { content: ""; position: absolute; top: -12px; width: 22px; height: 22px; border-radius: 50%; background: var(--bg); }
+  .stub::before { left: -12px; } .stub::after { right: -12px; }
+  .label { font-weight: 800; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--faint); }
+  .code { display: flex; gap: 6px; margin-top: 8px; }
+  .code span { flex: 1; text-align: center; font-weight: 800; font-size: 24px; line-height: 50px; background: var(--fill); border: 1px solid var(--line); border-radius: 12px; }
+  .copy { margin-top: 12px; width: 100%; font: 700 15px "Plus Jakarta Sans", sans-serif; color: var(--ink); background: none;
+          border: 1.5px solid var(--faint); border-radius: 999px; padding: 11px; cursor: pointer; }
+
+  .get { display: block; text-align: center; text-decoration: none; font: 800 17px "Plus Jakarta Sans", sans-serif; color: var(--bg);
+         background: var(--ink); border-radius: 999px; padding: 17px; box-shadow: 0 10px 28px rgba(0,0,0,.35); }
+  .get.quiet { background: none; color: var(--ink); border: 1.5px solid var(--faint); box-shadow: none; font-weight: 700; padding: 15px; }
+  .ok { text-align: center; font-size: 14px; margin: -6px 0 0; }
+  .ok::before { content: "✓ "; color: #6fcf8e; font-weight: 800; }
+  .open { text-align: center; color: var(--soft); font-size: 15px; text-decoration: underline; text-underline-offset: 3px; }
+
+  /* Three steps, one line each. */
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 6px; }
+  .step { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 12px 10px; text-align: center; font-size: 13px; line-height: 1.35; color: var(--soft); }
+  .step b { display: grid; place-items: center; width: 26px; height: 26px; margin: 0 auto 8px; border-radius: 50%; background: rgba(240,122,94,.16); color: var(--ember); font-size: 13px; }
+
+  /* Where you could be. */
+  .places { margin: 10px -20px 0; }
+  .places .label { padding: 0 20px; }
+  .strip { display: flex; gap: 10px; overflow-x: auto; padding: 10px 20px 4px; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .strip::-webkit-scrollbar { display: none; }
+  .strip figure { margin: 0; flex: 0 0 116px; scroll-snap-align: start; }
+  .strip img { width: 116px; height: 164px; object-fit: cover; border-radius: 14px; display: block; border: 1px solid var(--line); }
+  .strip figcaption { font-size: 13px; color: var(--soft); margin-top: 6px; }
+
+  footer { display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--faint); font-size: 13px; padding-top: 6px; }
+  footer img { width: 20px; height: 20px; border-radius: 5px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="hero">
+    <img class="still" src="media/hero.jpg" alt="">
+    <video src="media/hero.mp4" poster="media/hero.jpg" autoplay muted loop playsinline aria-hidden="true"></video>
+    <div class="brand"><img src="media/icon-256.png" alt="">Elsewhere</div>
+    <div class="lede">
+      <div class="kicker" id="kicker">You're invited</div>
+      <h1 id="title">Come somewhere quiet with me</h1>
+      <p>Real places, imagined with AI. Every trip takes as long as the flight.</p>
+    </div>
+  </header>
+
+  <main>
+    <a class="get" id="back" href="#" hidden>Open Elsewhere with the code</a>
+    <a class="get" id="get" href="#">Get Elsewhere</a>
+    <section class="ticket" id="ticket">
+      <div class="top">
+        <div class="row"><span class="pass">✈ Elsewhere Pass</span><span class="tag">Free</span></div>
+        <div class="title">One week</div>
+      </div>
+      <div class="stub">
+        <div class="label" id="whose">Invite code</div>
+        <div class="code" id="code" aria-label="Invite code"></div>
+        <button class="copy" id="copy" type="button">Copy the code</button>
+      </div>
+    </section>
+
+    <p class="ok" id="copied" hidden>Code copied. In Elsewhere, tap &ldquo;Have an invite code?&rdquo;</p>
+    <a class="open" id="open" href="#">Already have it? Open with the code</a>
+
+    <div class="steps">
+      <div class="step"><b>1</b>Get the app</div>
+      <div class="step"><b>2</b>Tap &ldquo;Have an invite code?&rdquo;</div>
+      <div class="step"><b>3</b>Sign in with Apple</div>
+    </div>
+
+    <section class="places">
+      <div class="label">Where you could be</div>
+      <div class="strip">
+        <figure><img src="media/lapland_igloo.jpg" alt=""><figcaption>Lapland</figcaption></figure>
+        <figure><img src="media/tokyo_yokocho_lantern.jpg" alt=""><figcaption>Tokyo</figcaption></figure>
+        <figure><img src="media/reine_harbour.jpg" alt=""><figcaption>Reine</figcaption></figure>
+        <figure><img src="media/zermatt_village.jpg" alt=""><figcaption>Zermatt</figcaption></figure>
+        <figure><img src="media/milford_mirror_lakes.jpg" alt=""><figcaption>Milford Sound</figcaption></figure>
+        <figure><img src="media/edinburgh_dean_river.jpg" alt=""><figcaption>Edinburgh</figcaption></figure>
+      </div>
+    </section>
+
+    <footer><img src="media/icon-256.png" alt="">Elsewhere for iPhone · Real places, imagined with AI</footer>
+  </main>
+</div>
+<script src="media/get-app.js"></script>
+<script>
+  // Where every "Get Elsewhere" goes is media/get-app.js: TestFlight, then the App Store once the app is out.
+  const params = new URLSearchParams(location.search);
+  // Invite codes are six letters (a gift's or a lock's eight); a name, if the link carries one, is a first name.
+  const code = (params.get("c") || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
+  const name = (params.get("n") || "").replace(/[<>]/g, "").trim().split(/\s+/)[0].slice(0, 24);
+  const $ = (id) => document.getElementById(id);
+
+  if (name) {
+    $("kicker").textContent = `${name} invited you`;
+    $("whose").textContent = `${name}'s code`;
+    document.title = `${name} invited you to Elsewhere`;
+  }
+  if (code) {
+    for (const letter of code) { const box = document.createElement("span"); box.textContent = letter; $("code").append(box); }
+    // The name goes too, so the app can say whose code it is before you sign in.
+    $("open").href = `elsewhere://invite?c=${encodeURIComponent(code)}` + (name ? `&n=${encodeURIComponent(name)}` : "");
+    $("back").href = $("open").href;
+    if (name) $("back").textContent = `Open Elsewhere with ${name}'s code`;
+  } else {
+    $("ticket").hidden = true; $("open").hidden = true;
+  }
+  $("get").href = APP_LINK;
+
+  async function copyCode() {
+    if (!code) return false;
+    // Just the code: it pastes straight into the app's code boxes.
+    try { await navigator.clipboard.writeText(code); } catch { return false; }
+    $("copied").hidden = false;
+    return true;
+  }
+  $("copy").addEventListener("click", async () => { if (await copyCode()) $("copy").textContent = "Copied"; });
+  // On the way to the store: the code goes with you, ready to paste.
+  $("get").addEventListener("click", (e) => {
+    if (!code) return;
+    e.preventDefault();
+    try { localStorage.setItem("gotApp", code); } catch {}
+    copyCode().finally(() => { location.href = APP_LINK; });
+  });
+  // Back here after installing (the code doesn't travel through the App Store): the way in with the code leads, and
+  // getting the app steps back to a quieter button.
+  function cameBack() {
+    let got = null;
+    try { got = localStorage.getItem("gotApp"); } catch {}
+    if (!code || got !== code) return;
+    $("back").hidden = false;
+    $("get").classList.add("quiet");
+    $("get").textContent = "Get Elsewhere";
+    $("open").hidden = true;
+  }
+  cameBack();
+  addEventListener("pageshow", cameBack);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) cameBack(); });
+</script>
+</body>
+</html>

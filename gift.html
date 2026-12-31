@@ -1,0 +1,142 @@
+<!doctype html>
+<!-- A gift of Elsewhere Pass (Supabase/009_gifts.sql, functions/gift): opened from the link a traveller sends with a
+     gift code, on any phone. Who it's from and how long, as a Pass ticket with the code on its stub; one button to get
+     the app (it copies the code on the way), and "Open in Elsewhere" if the app is already there
+     (elsewhere://gift?c=CODE). The gift function (GET ?c=) says only the giver's first name, how long, and whether it's
+     been opened; without it the page still shows the code. Hosted on Vercel beside join.html, lock.html and
+     postcard.html (project "elsewhere", https://rathergoelsewhere.com/gift.html). To update it: copy this
+     file and media/ into the deploy folder and run `vercel deploy --prod` there. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14100e">
+<title>A gift · Elsewhere</title>
+<meta property="og:title" content="A gift of Elsewhere Pass">
+<meta property="og:description" content="Quiet corners of real places, imagined with AI.">
+<meta property="og:image" content="https://rathergoelsewhere.com/media/og.jpg">
+<link rel="icon" href="media/icon-256.png">
+<link rel="apple-touch-icon" href="media/icon-256.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;800&display=swap">
+<style>
+  :root { --bg: #14100e; --surface: #1f1916; --fill: #2a221e; --ink: #f5efe9; --soft: #c9bfb6; --faint: #8f857c; --ember: #e8604c;
+          --tag: #ffe3cf; --line: #3a302a; --serif: ui-serif, "New York", Georgia, serif; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 500 16px/1.5 "Plus Jakarta Sans", system-ui, sans-serif;
+         -webkit-font-smoothing: antialiased;
+         padding: max(24px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) calc(120px + env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); }
+  main { max-width: 440px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 17px; }
+  .brand img { width: 34px; height: 34px; border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,.35); }
+  .kicker { font-weight: 800; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--ember); }
+  h1 { font: 400 34px/1.15 var(--serif); margin: 4px 0 0; text-wrap: balance; }
+  .sub { color: var(--soft); margin: 10px 0 0; }
+
+  /* The gift as a Pass ticket, the code on its stub (as join.html). */
+  .ticket { position: relative; border-radius: 22px; overflow: hidden; background: var(--surface); border: 1px solid var(--line);
+            box-shadow: 0 24px 48px rgba(0,0,0,.45); }
+  .ticket .top { position: relative; height: 128px; background: url(media/lapland_igloo.jpg) center 60%/cover; }
+  .ticket .top::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(20,16,14,.35), rgba(20,16,14,.78)); }
+  .ticket .top > * { position: relative; z-index: 1; }
+  .ticket .row { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px 0; }
+  .pass { font-weight: 800; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; }
+  .tag { font-weight: 800; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--bg); background: var(--tag); border-radius: 999px; padding: 3px 9px; }
+  .ticket .title { font: 400 34px/1 var(--serif); padding: 26px 16px 0; }
+  .stub { position: relative; padding: 16px; border-top: 1.5px dashed rgba(255,255,255,.2); }
+  .stub::before, .stub::after { content: ""; position: absolute; top: -12px; width: 22px; height: 22px; border-radius: 50%; background: var(--bg); }
+  .stub::before { left: -12px; } .stub::after { right: -12px; }
+  .label { font-weight: 800; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--faint); }
+  .code { display: flex; gap: 5px; margin-top: 8px; }
+  .code span { flex: 1; text-align: center; font-weight: 800; font-size: 20px; line-height: 46px; background: var(--fill); border: 1px solid var(--line); border-radius: 10px; }
+
+  .button { display: block; text-align: center; text-decoration: none; font: 800 17px "Plus Jakarta Sans", sans-serif; color: #1a1411;
+            background: var(--ink); border-radius: 999px; padding: 17px; box-shadow: 0 10px 28px rgba(0,0,0,.35); }
+  .ok { text-align: center; font-size: 14px; margin: -6px 0 0; }
+  .ok::before { content: "✓ "; color: #6fcf8e; font-weight: 800; }
+  .open { text-align: center; color: var(--soft); font-size: 15px; text-decoration: underline; text-underline-offset: 3px; }
+  .note { color: var(--faint); font-size: 13px; text-align: center; }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand"><img src="media/icon-256.png" alt="">Elsewhere</div>
+  <div>
+    <div class="kicker" id="kicker">A gift for you</div>
+    <h1 id="title">Someone gave you Elsewhere Pass</h1>
+    <p class="sub" id="sub">Experiences in every city, and sleep sounds all night.</p>
+  </div>
+
+  <section class="ticket" id="ticket">
+    <div class="top">
+      <div class="row"><span class="pass">✈ Elsewhere Pass</span><span class="tag" id="tag">Gift</span></div>
+      <div class="title" id="length">Elsewhere Pass</div>
+    </div>
+    <div class="stub">
+      <div class="label">Gift code</div>
+      <div class="code" id="code" aria-label="Gift code"></div>
+    </div>
+  </section>
+
+  <a class="button" id="get" href="#">Get Elsewhere</a>
+  <p class="ok" id="copied" hidden>Code copied. In the app, it's ready to paste.</p>
+  <a class="open" id="open" href="#">Already have it? Open in Elsewhere</a>
+  <p class="note">Elsewhere for iPhone · Real places, imagined with AI</p>
+</main>
+<script src="media/get-app.js"></script>
+<script>
+  // Where every "Get Elsewhere" goes is media/get-app.js: TestFlight, then the App Store once the app is out.
+  const API = "https://wrfvvjhzznollkmpohyu.supabase.co/functions/v1/gift";
+  // Gift codes are eight letters with no I, L or O (009_gifts.sql).
+  const code = (new URLSearchParams(location.search).get("c") || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 8);
+  const $ = (id) => document.getElementById(id);
+
+  if (code) {
+    for (const letter of code) { const box = document.createElement("span"); box.textContent = letter; $("code").append(box); }
+    $("open").href = `elsewhere://gift?c=${encodeURIComponent(code)}`;
+  } else {
+    $("ticket").hidden = true; $("open").hidden = true;
+    $("title").textContent = "This link is missing its gift";
+    $("sub").textContent = "Ask whoever sent it for the whole link, or for their gift code.";
+  }
+  $("get").href = APP_LINK;
+
+  /// "A year", "3 months", "A month".
+  function length(months) { return months === 12 ? "A year" : months === 1 ? "A month" : `${months} months`; }
+
+  async function describe() {
+    if (!code) return;
+    try {
+      const res = await fetch(`${API}?c=${encodeURIComponent(code)}`);
+      if (!res.ok) return;
+      const gift = await res.json();
+      const from = (gift.from || "").replace(/[<>]/g, "").trim();
+      $("title").textContent = from ? `${from} gave you Elsewhere Pass` : "You've been given Elsewhere Pass";
+      if (from) document.title = `${from} gave you Elsewhere Pass`;
+      if (gift.months) $("length").textContent = length(gift.months);
+      if (gift.opened) {
+        $("tag").textContent = "Opened";
+        $("kicker").textContent = "Already opened";
+        $("sub").textContent = "This gift has been opened in the app.";
+      }
+    } catch { /* The code still shows, and the app opens it. */ }
+  }
+
+  async function copyCode() {
+    if (!code) return false;
+    // Just the code: it pastes straight into the app's code box.
+    try { await navigator.clipboard.writeText(code); } catch { return false; }
+    $("copied").hidden = false;
+    return true;
+  }
+  // On the way to the store: the code goes with you, ready to paste.
+  $("get").addEventListener("click", (e) => {
+    if (!code) return;
+    e.preventDefault();
+    copyCode().finally(() => { location.href = APP_LINK; });
+  });
+
+  describe();
+</script>
+</body>
+</html>

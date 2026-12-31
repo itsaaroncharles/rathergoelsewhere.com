@@ -1,0 +1,93 @@
+<!doctype html>
+<!-- Follow a flight: opened from a link an Elsewhere traveller sent ("Follow along"), on any phone, no app needed.
+     Everything is in the link (name, airports, cities, takeoff and landing as seconds since 1970), so there's no server:
+     the plane moves along the route by the clock, and it says "landed" once it has. Hosted on Vercel (project
+     "elsewhere", https://rathergoelsewhere.com/flight.html, FlightShareButton in the app). To update it: copy
+     this file into the deploy folder as flight.html and run `vercel deploy --prod` there. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>On the way · Elsewhere</title>
+<meta property="og:title" content="Follow the flight on Elsewhere">
+<meta property="og:image" content="https://rathergoelsewhere.com/media/og.jpg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;800&display=swap">
+<style>
+  :root { --bg: #0e1322; --surface: #171e2f; --fill: #232b3f; --ink: #ffffff; --soft: rgba(255,255,255,.74); --faint: rgba(255,255,255,.5); --ember: #f07a5e; --line: rgba(255,255,255,.1); }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 500 16px/1.5 "Plus Jakarta Sans", system-ui, sans-serif; }
+  .hero { position: relative; height: 46vh; min-height: 280px; overflow: hidden; }
+  .hero img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(14,19,34,.1) 30%, var(--bg)); }
+  main { max-width: 460px; margin: -64px auto 0; position: relative; display: flex; flex-direction: column; gap: 22px;
+         padding: 0 max(20px, env(safe-area-inset-right)) calc(120px + env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); }
+  .kicker { font-weight: 800; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--ember); }
+  h1 { font: 400 34px/1.15 ui-serif, "New York", Georgia, serif; margin: 6px 0 0; text-wrap: balance; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 20px; display: grid; gap: 14px; }
+  .codes { display: flex; justify-content: space-between; align-items: baseline; font: 400 30px/1 ui-serif, "New York", Georgia, serif; }
+  .cities { display: flex; justify-content: space-between; color: var(--soft); font-size: 13px; }
+  .route { position: relative; height: 18px; }
+  .route .track { position: absolute; top: 8px; left: 0; right: 0; height: 3px; border-radius: 3px; background: var(--fill); }
+  .route .done { position: absolute; top: 8px; left: 0; height: 3px; border-radius: 3px; background: var(--ember); }
+  .route .plane { position: absolute; top: 0; width: 18px; height: 18px; margin-left: -9px; color: var(--ember); }
+  .row { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; color: var(--soft); font-variant-numeric: tabular-nums; }
+  .row b { color: var(--ink); font-weight: 800; }
+  .left { color: var(--ember); font-weight: 800; }
+  .app { display: flex; align-items: center; gap: 12px; color: var(--soft); font-size: 14px; text-decoration: none; }
+  .app img { width: 44px; height: 44px; border-radius: 11px; }
+  .app b { color: var(--ink); display: block; font-weight: 800; }
+</style>
+</head>
+<body>
+<div class="hero"><img id="photo" src="media/hero.jpg" alt=""></div>
+<main>
+  <div>
+    <div class="kicker" id="kicker">In the air</div>
+    <h1 id="title">On the way somewhere quiet</h1>
+  </div>
+  <div class="card">
+    <div class="codes"><span id="from">—</span><span id="to">—</span></div>
+    <div class="route" aria-hidden="true"><div class="track"></div><div class="done" id="done"></div>
+      <svg class="plane" id="plane" viewBox="0 0 24 24" fill="currentColor"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z" transform="rotate(90 12 12)"/></svg>
+    </div>
+    <div class="cities"><span id="fromName"></span><span id="toName"></span></div>
+    <div class="row"><span>Lands <b id="lands">—</b></span><span class="left" id="left"></span></div>
+  </div>
+  <a class="app" href="https://rathergoelsewhere.com/join.html">
+    <img src="media/icon-256.png" alt="">
+    <span><b>Elsewhere</b>Little getaways to quiet corners of real places, imagined with AI. Every trip takes as long as the flight.</span>
+  </a>
+</main>
+<script>
+  const q = new URLSearchParams(location.search);
+  const name = (q.get("n") || "").slice(0, 30), from = (q.get("f") || "").slice(0, 4).toUpperCase(), to = (q.get("t") || "").slice(0, 4).toUpperCase();
+  const fromName = (q.get("fn") || "").slice(0, 40), toName = (q.get("tn") || "").slice(0, 40);
+  const departs = Number(q.get("d")) * 1000, lands = Number(q.get("l")) * 1000;
+  const photos = { lapland: "lapland_igloo", tokyo: "tokyo_yokocho_lantern", edinburgh: "edinburgh_dean_river", milford: "milford_mirror_lakes", reine: "reine_harbour", zermatt: "zermatt_village" };
+  const city = q.get("c");
+  if (photos[city]) document.getElementById("photo").src = "media/" + photos[city] + ".jpg";
+  document.getElementById("from").textContent = from || "—";
+  document.getElementById("to").textContent = to || "—";
+  document.getElementById("fromName").textContent = fromName;
+  document.getElementById("toName").textContent = toName;
+  const who = name || "Someone";
+  function left(ms) {
+    const m = Math.max(0, Math.round(ms / 60000)), h = Math.floor(m / 60);
+    return h ? `${h} h ${String(m % 60).padStart(2, "0")} m left` : `${m} min left`;
+  }
+  function tick() {
+    const now = Date.now(), ok = departs && lands && lands > departs;
+    const p = ok ? Math.min(Math.max((now - departs) / (lands - departs), 0), 1) : 0;
+    document.getElementById("done").style.width = (p * 100) + "%";
+    document.getElementById("plane").style.left = (p * 100) + "%";
+    const landed = ok && now >= lands, waiting = ok && now < departs;
+    document.getElementById("kicker").textContent = landed ? "Landed" : waiting ? "Boarding soon" : "In the air";
+    document.getElementById("title").textContent = landed ? `${who} has landed in ${toName || to}` : `${who} is flying to ${toName || to}`;
+    document.title = (landed ? `${who} landed` : `${who} is on the way`) + " · Elsewhere";
+    document.getElementById("lands").textContent = ok ? new Date(lands).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + " your time" : "—";
+    document.getElementById("left").textContent = ok ? (landed ? "Welcome" : left(lands - now)) : "";
+  }
+  tick(); setInterval(tick, 15000);
+</script>
+</body>
+</html>
